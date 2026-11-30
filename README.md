@@ -192,3 +192,7 @@ ONLINESHOP/
 - Visual Studio Code
 - SQL Server Management Studio
 - MongoDB Shell
+
+## Підготовлено до здачі
+
+Лабораторна робота №1. Проєктування баз даних для мікросервісної архітектури.
