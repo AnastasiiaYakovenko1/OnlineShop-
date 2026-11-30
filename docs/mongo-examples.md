@@ -1,105 +1,85 @@
 
-# Приклади документів MongoDB — Reviews
+# MongoDB Examples
 
-## 1. Колекція reviews
+## Призначення
 
-Приклад відгуку з вкладеними коментарями:
+MongoDB — документно-орієнтована база даних, яка зберігає інформацію у форматі BSON.
 
-```json
-{
-  "_id": "ObjectId('650000000000000000000001')",
-  "productId": "PHONE-001",
-  "customerId": "CUSTOMER-001",
-  "rating": 5,
-  "text": "Чудовий смартфон! Працює швидко.",
-  "createdAt": "2026-10-10T10:00:00Z",
-  "productSnapshot": {
-    "name": "Samsung Galaxy S24",
-    "priceAtReview": 28999.00,
-    "category": "Смартфони"
-  },
-  "comments": [
-    {
-      "authorId": "CUSTOMER-002",
-      "text": "Дякую за відгук!",
-      "createdAt": "2026-10-11T10:00:00Z"
-    }
-  ],
-  "helpfulVotes": 8,
-  "isPublished": true
-}
+Нижче наведені приклади документів для предметної області інтернет-магазину.
+
+## 1. Колекція products
+
+```javascript
+db.products.insertOne({
+    productName: "Laptop",
+    sku: "LAP-001",
+    price: 25000.00,
+    isAvailable: true,
+    createdAt: new Date()
+});
 ```
 
-## 2. Колекція discussions
+## 2. Колекція customers
 
-Приклад обговорення з посиланням на відгук:
+```javascript
+db.customers.insertOne({
+    firstName: "Ivan",
+    lastName: "Petrenko",
+    email: "ivan@example.com",
+    phone: "+380000000000",
+    createdAt: new Date()
+});
+```
 
-```json
-{
-  "productId": "PHONE-001",
-  "title": "Чи варто купувати Samsung Galaxy S24?",
-  "authorId": "CUSTOMER-002",
-  "reviewId": "ObjectId('650000000000000000000001')",
-  "messages": [
-    {
-      "authorId": "CUSTOMER-002",
-      "text": "Цікавить автономність смартфона.",
-      "createdAt": "2026-10-13T10:00:00Z",
-      "replies": [
+## 3. Колекція orders
+
+```javascript
+db.orders.insertOne({
+    orderNumber: "ORD-001",
+    customerId: 1,
+    orderDate: new Date(),
+    status: "New",
+    totalAmount: 25000.00,
+    items: [
         {
-          "authorId": "CUSTOMER-001",
-          "text": "Батареї вистачає на цілий день.",
-          "createdAt": "2026-10-13T11:00:00Z"
+            productId: 1,
+            quantity: 1,
+            unitPrice: 25000.00
         }
-      ]
+    ]
+});
+```
+
+## 4. Пошук товарів
+
+```javascript
+db.products.find({
+    isAvailable: true
+});
+```
+
+## 5. Сортування товарів за ціною
+
+```javascript
+db.products.find().sort({
+    price: 1
+});
+```
+
+## 6. Оновлення статусу замовлення
+
+```javascript
+db.orders.updateOne(
+    { orderNumber: "ORD-001" },
+    {
+        $set: {
+            status: "Processing"
+        }
     }
-  ],
-  "createdAt": "2026-10-13T10:00:00Z",
-  "isClosed": false
-}
+);
 ```
 
-## 3. Колекція ratings
+## Висновок
 
-Приклад оцінки товару:
-
-```json
-{
-  "productId": "PHONE-001",
-  "customerId": "CUSTOMER-001",
-  "score": 5,
-  "createdAt": "2026-10-10T10:00:00Z"
-}
-```
-
-## Використані підходи
-
-### Embedding
-
-Коментарі зберігаються всередині документа відгуку.
-Відповіді зберігаються всередині повідомлень обговорення.
-Це дозволяє отримувати пов'язані дані разом з основним документом.
-
-### Referencing
-
-Обговорення містить reviewId — посилання на відгук
-за його ObjectId.
-
-### Hybrid
-
-Відгук містить productId та productSnapshot.
-Це дозволяє зберігати посилання на товар і його копію
-на момент створення відгуку.
-
-### Денормалізація
-
-Інформація про назву, категорію та ціну товару
-копіюється в productSnapshot для збереження контексту
-на момент написання відгуку.
-
-### Типи даних
-
-- `_id` та `reviewId` використовують тип ObjectId.
-- `createdAt` зберігається як дата BSON Date.
-- `rating`, `score` та `helpfulVotes` зберігаються як цілі числа.
-- `isPublished` та `isClosed` зберігаються як булеві значення.
+MongoDB дозволяє зберігати дані у вигляді гнучких документів.
+На відміну від реляційної моделі SQL Server, документи можуть містити вкладені масиви та об'єкти.

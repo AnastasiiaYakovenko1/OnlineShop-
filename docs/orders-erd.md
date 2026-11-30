@@ -1,21 +1,15 @@
 
-# ER-діаграма — Orders
+# ERD — Orders Database
 
-## Призначення
-
-База даних Orders призначена для зберігання інформації
-про покупців, замовлення, товари в замовленнях,
-оплати та історію зміни статусів.
-
-## ER-діаграма
+## Сутності та зв'язки
 
 ```mermaid
 erDiagram
-    Customers ||--o{ Orders : creates
-    Promotions o|--o{ Orders : applies
+    Customers ||--o{ Orders : places
+    Promotions ||--o{ Orders : applies
     Orders ||--|| OrderDetails : has
     Orders ||--o{ OrderItems : contains
-    Products ||--o{ OrderItems : included
+    Products ||--o{ OrderItems : included_in
     Orders ||--o{ OrderStatusHistory : tracks
     Orders ||--o| PaymentRecords : has
 
@@ -25,6 +19,9 @@ erDiagram
         string LastName
         string Email
         string Phone
+        datetime CreatedAt
+        datetime UpdatedAt
+        bool IsDeleted
     }
 
     Orders {
@@ -32,22 +29,23 @@ erDiagram
         string OrderNumber
         int CustomerId FK
         int PromotionId FK
-        decimal TotalAmount
+        datetime OrderDate
         string Status
+        decimal TotalAmount
+        datetime CreatedAt
+        datetime UpdatedAt
+        bool IsDeleted
+        binary RowVersion
     }
 
     OrderDetails {
-        int OrderId PK, FK
+        int OrderId PK,FK
         string RecipientName
         string DeliveryAddress
         string City
-    }
-
-    Products {
-        int ProductId PK
-        string ProductName
-        string SKU
-        decimal Price
+        string PostalCode
+        string DeliveryMethod
+        string CustomerComment
     }
 
     OrderItems {
@@ -58,33 +56,55 @@ erDiagram
         decimal UnitPrice
     }
 
-    Promotions {
-        int PromotionId PK
-        string PromotionName
-        decimal DiscountPercent
-    }
-
     OrderStatusHistory {
         int HistoryId PK
         int OrderId FK
         string OldStatus
         string NewStatus
+        datetime ChangedAt
+        string Comment
     }
 
     PaymentRecords {
         int PaymentId PK
         int OrderId FK
         decimal Amount
+        string PaymentMethod
         string PaymentStatus
+        string TransactionCode
+        datetime PaidAt
+    }
+
+    Products {
+        int ProductId PK
+        string ProductName
+        string SKU
+        decimal Price
+        bool IsAvailable
+        datetime CreatedAt
+        datetime UpdatedAt
+        bool IsDeleted
+    }
+
+    Promotions {
+        int PromotionId PK
+        string PromotionName
+        decimal DiscountPercent
+        datetime StartDate
+        datetime EndDate
+        bool IsActive
     }
 ```
 
-## Типи зв'язків
+## Опис
 
-- Customers — Orders: один до багатьох (1:N).
-- Promotions — Orders: одна акція може використовуватися в багатьох замовленнях; замовлення може не мати акції.
-- Orders — OrderDetails: один до одного (1:1).
-- Orders — Products: багато до багатьох (M:N)
-  через OrderItems.
-- Orders — OrderStatusHistory: один до багатьох (1:N).
-- Orders — PaymentRecords: один до одного (1:0..1), оплата може бути відсутня.
+- Customers — покупці магазину.
+- Orders — замовлення покупців.
+- OrderDetails — інформація про доставку.
+- OrderItems — товари в замовленні.
+- Products — каталог товарів.
+- Promotions — акційні пропозиції.
+- OrderStatusHistory — історія зміни статусів.
+- PaymentRecords — інформація про оплату.
+
+PaymentRecords має унікальний зв'язок із Orders за OrderId.
