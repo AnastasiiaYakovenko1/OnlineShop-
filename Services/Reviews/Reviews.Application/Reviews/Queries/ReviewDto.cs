@@ -1,0 +1,1 @@
+namespace Reviews.Application.Reviews.Queries; public sealed record ReviewDto(string Id,string ProductId,string CustomerId,int Rating,string Text,string ProductName,decimal PriceAtReview,string Category,int CommentsCount,int HelpfulVotes,bool IsPublished,int Version,DateTime CreatedAt);

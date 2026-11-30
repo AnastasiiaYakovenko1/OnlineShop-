@@ -1,0 +1,1 @@
+namespace Reviews.Infrastructure.Persistence;public sealed class MongoDbOptions{public const string SectionName="MongoDb";public string ConnectionString{get;set;}="mongodb://localhost:27017/?maxPoolSize=50&serverSelectionTimeoutMS=5000";public string DatabaseName{get;set;}="OnlineShopReviews";}

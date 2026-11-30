@@ -1,0 +1,1 @@
+using Reviews.Application.Common.Interfaces;namespace Reviews.Application.Reviews.Commands.CreateReview;public sealed record CreateReviewCommand(string ProductId,string CustomerId,int Rating,string Text,string ProductName,decimal PriceAtReview,string Category):ICommand<string>;

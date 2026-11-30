@@ -1,0 +1,3 @@
+using FluentValidation;using MediatR;using Microsoft.Extensions.Configuration;using Microsoft.Extensions.DependencyInjection;using Reviews.Application.Common.Behaviors;
+namespace Reviews.Application;
+public static class DependencyInjection{public static IServiceCollection AddApplication(this IServiceCollection s,IConfiguration c){var a=typeof(DependencyInjection).Assembly;s.AddMediatR(x=>{x.RegisterServicesFromAssembly(a);x.AddOpenBehavior(typeof(LoggingBehavior<,>));x.AddOpenBehavior(typeof(ValidationBehavior<,>));x.AddOpenBehavior(typeof(PerformanceBehavior<,>));});s.AddValidatorsFromAssembly(a);s.AddAutoMapper(a);return s;}}

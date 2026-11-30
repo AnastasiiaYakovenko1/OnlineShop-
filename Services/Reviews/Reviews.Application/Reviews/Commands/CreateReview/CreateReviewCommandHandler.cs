@@ -1,0 +1,3 @@
+using MediatR;using Reviews.Domain.Entities;using Reviews.Domain.Interfaces;using Reviews.Domain.ValueObjects;using Reviews.Domain.Exceptions;
+namespace Reviews.Application.Reviews.Commands.CreateReview;
+public sealed class CreateReviewCommandHandler(IReviewRepository repo):IRequestHandler<CreateReviewCommand,string>{public async Task<string> Handle(CreateReviewCommand c,CancellationToken ct){if(await repo.ExistsAsync(c.ProductId,c.CustomerId,ct))throw new ConflictException("Customer already reviewed this product");var r=new Review(c.ProductId,c.CustomerId,c.Rating,c.Text,new ProductSnapshot(c.ProductName,c.PriceAtReview,c.Category));await repo.AddAsync(r,ct);return r.Id.ToString();}}

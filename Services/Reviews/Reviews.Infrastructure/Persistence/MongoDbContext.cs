@@ -1,0 +1,3 @@
+using Microsoft.Extensions.Options;using MongoDB.Driver;using Reviews.Domain.Entities;
+namespace Reviews.Infrastructure.Persistence;
+public sealed class MongoDbContext{public MongoDbContext(IOptions<MongoDbOptions> o){var client=new MongoClient(o.Value.ConnectionString);Database=client.GetDatabase(o.Value.DatabaseName);}public IMongoDatabase Database{get;}public IMongoCollection<Review> Reviews=>Database.GetCollection<Review>("reviews");public IMongoCollection<Discussion> Discussions=>Database.GetCollection<Discussion>("discussions");public IMongoCollection<Rating> Ratings=>Database.GetCollection<Rating>("ratings");}

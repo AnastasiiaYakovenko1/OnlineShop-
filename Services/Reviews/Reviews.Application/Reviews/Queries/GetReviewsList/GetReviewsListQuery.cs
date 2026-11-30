@@ -1,0 +1,1 @@
+using Reviews.Application.Common.Interfaces;using Reviews.Application.Common.Models;namespace Reviews.Application.Reviews.Queries.GetReviewsList;public sealed record GetReviewsListQuery(string? ProductId,int Page=1,int PageSize=20):IQuery<PagedResult<ReviewDto>>;

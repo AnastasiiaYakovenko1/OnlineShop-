@@ -1,0 +1,1 @@
+using FluentValidation;using MongoDB.Bson;namespace Reviews.Application.Reviews.Commands.DeleteReview;public sealed class DeleteReviewCommandValidator:AbstractValidator<DeleteReviewCommand>{public DeleteReviewCommandValidator(){RuleFor(x=>x.Id).Must(x=>ObjectId.TryParse(x,out _));RuleFor(x=>x.ExpectedVersion).GreaterThanOrEqualTo(0);}}

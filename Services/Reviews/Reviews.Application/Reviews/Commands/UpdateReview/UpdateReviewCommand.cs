@@ -1,0 +1,1 @@
+using Reviews.Application.Common.Interfaces;namespace Reviews.Application.Reviews.Commands.UpdateReview;public sealed record UpdateReviewCommand(string Id,int ExpectedVersion,int Rating,string Text):ICommand;

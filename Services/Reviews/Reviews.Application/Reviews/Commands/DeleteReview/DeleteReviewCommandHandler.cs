@@ -1,0 +1,1 @@
+using MediatR;using MongoDB.Bson;using Reviews.Domain.Interfaces;namespace Reviews.Application.Reviews.Commands.DeleteReview;public sealed class DeleteReviewCommandHandler(IReviewRepository repo):IRequestHandler<DeleteReviewCommand>{public Task Handle(DeleteReviewCommand c,CancellationToken ct)=>repo.DeleteAsync(ObjectId.Parse(c.Id),c.ExpectedVersion,ct);}

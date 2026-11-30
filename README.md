@@ -102,3 +102,33 @@ OnlineShop/
 Перед запуском необхідно налаштувати власні параметри підключення до SQL Server.
 
 SQL-скрипти першої практичної роботи розташовані в `db/p1/
+
+## Практичне заняття №04 — Reviews: Clean Architecture + CQRS + MongoDB
+
+### Напрямок залежностей
+- Reviews.Domain: сутності, Value Objects, винятки, репозиторний контракт; не залежить від інших проєктів.
+- Reviews.Application: MediatR Commands/Queries, FluentValidation, Pipeline Behaviors, DTO та IReviewQueries; залежить лише від Domain.
+- Reviews.Infrastructure: MongoDB Driver, MongoDbContext, BSON-мапінг, репозиторії, індекси, seeding; залежить від Application і Domain.
+- Reviews.WebApi: контролери через ISender, Swagger, DI, ProblemDetails; залежить від Application та Infrastructure.
+
+### MongoDB
+Database `OnlineShopReviews`; collections `reviews`, `discussions`, `ratings`.
+
+У `reviews` збережено модель Лаб. 01: productId, customerId, rating, text, createdAt, productSnapshot{name,priceAtReview,category}, comments[{authorId,text,createdAt}], helpfulVotes, isPublished. Технічні поля: _id, updatedAt, version.
+
+Окремі ідемпотентні `IDataSeeder` реалізації наповнюють reviews, discussions і ratings. Скрипти в `db/p3`: collections.js, seed.js, indexes.js.
+
+### Запуск
+1. Запустити MongoDB на localhost:27017.
+2. Виконати `mongosh db/p3/collections.js`, потім `mongosh db/p3/seed.js`, потім `mongosh db/p3/indexes.js` з кореня репозиторію.
+3. Додати проєкти до існуючого Platform.slnx.
+4. Запустити `Reviews.WebApi`; Swagger: `/swagger`.
+
+### API
+GET `/api/reviews?productId=PHONE-001&page=1&pageSize=20`
+GET `/api/reviews/{id}`
+POST `/api/reviews`
+PUT `/api/reviews/{id}` (з `If-Match: "0"`)
+DELETE `/api/reviews/{id}` (з `If-Match: "0"`)
+
+Проєкт підготовлено для .NET 8. Перед демонстрацією необхідно виконати збірку та перевірити підключення до MongoDB у середовищі з .NET 8 SDK.

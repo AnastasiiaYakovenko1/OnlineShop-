@@ -1,0 +1,3 @@
+db=db.getSiblingDB("OnlineShopReviews");
+db.reviews.createIndex({productId:1,createdAt:-1},{name:"ix_reviews_product_created"});db.reviews.createIndex({customerId:1},{name:"ix_reviews_customer"});db.reviews.createIndex({text:"text"},{name:"ix_reviews_text"});db.reviews.createIndex({productId:1,customerId:1},{name:"ux_reviews_product_customer",unique:true});
+db.discussions.createIndex({productId:1,createdAt:-1},{name:"ix_discussions_product_created"});db.discussions.createIndex({reviewId:1},{name:"ix_discussions_review"});db.ratings.createIndex({productId:1,customerId:1},{name:"ux_ratings_product_customer",unique:true});

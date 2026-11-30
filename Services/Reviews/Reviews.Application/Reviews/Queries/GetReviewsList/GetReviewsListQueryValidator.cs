@@ -1,0 +1,1 @@
+using FluentValidation;namespace Reviews.Application.Reviews.Queries.GetReviewsList;public sealed class GetReviewsListQueryValidator:AbstractValidator<GetReviewsListQuery>{public GetReviewsListQueryValidator(){RuleFor(x=>x.Page).GreaterThan(0);RuleFor(x=>x.PageSize).InclusiveBetween(1,100);}}
