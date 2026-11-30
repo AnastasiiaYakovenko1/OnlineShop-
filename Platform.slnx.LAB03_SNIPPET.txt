@@ -1,0 +1,8 @@
+Додай ці Project елементи всередину відповідного Folder /Services/OrdersEf/ у Platform.slnx:
+
+<Project Path="Services/OrdersEf/OrdersEf.Domain/OrdersEf.Domain.csproj" />
+<Project Path="Services/OrdersEf/OrdersEf.Dal/OrdersEf.Dal.csproj" />
+<Project Path="Services/OrdersEf/OrdersEf.Bll/OrdersEf.Bll.csproj" />
+<Project Path="Services/OrdersEf/OrdersEf.Api/OrdersEf.Api.csproj" />
+
+Повний приклад структури буде в інструкції після розпакування.
