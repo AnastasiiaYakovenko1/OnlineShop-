@@ -1,4 +1,4 @@
-﻿
+
 var builder = DistributedApplication.CreateBuilder(args);
 var redis = builder.AddRedis("redis")
     .WithDataVolume("onlineshop-redis-data")
@@ -25,21 +25,28 @@ var reviewsDb = mongo.AddDatabase("OnlineShopReviews");
 
 // РњС–РєСЂРѕСЃРµСЂРІС–СЃ Orders.
 var orders = builder.AddProject<Projects.Orders_Api>("orders-api")
+    .WithReference(redis)
+    .WithHttpHealthCheck("/health/ready")
     .WithReference(ordersDb)
     .WaitFor(ordersDb);
 
 // РњС–РєСЂРѕСЃРµСЂРІС–СЃ Catalog.
 var catalog = builder.AddProject<Projects.Catalog_Api>("catalog-api")
+    .WithReference(redis)
+    .WithHttpHealthCheck("/health/ready")
     .WithReference(catalogDb)
     .WaitFor(catalogDb);
 
 // РњС–РєСЂРѕСЃРµСЂРІС–СЃ Reviews.
 var reviews = builder.AddProject<Projects.Review_WebApi>("reviews-api")
+    .WithHttpHealthCheck("/health/ready")
     .WithReference(reviewsDb)
     .WaitFor(reviewsDb);
 
 // Aggregator.
 var aggregator = builder.AddProject<Projects.Platform_Aggregator>("aggregator")
+    .WithReference(redis)
+    .WithHttpHealthCheck("/health/ready")
     .WithReference(orders)
     .WithReference(catalog)
     .WithReference(reviews)

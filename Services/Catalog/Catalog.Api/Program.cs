@@ -1,6 +1,8 @@
-﻿
+
 using Catalog.Dal.Data;
 using Catalog.Dal.DependencyInjection;
+using Catalog.Api.HealthChecks;
+using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.EntityFrameworkCore;
 using Platform.ServiceDefaults;
 
@@ -20,6 +22,11 @@ builder.Services.AddSwaggerGen();
 builder.Services.AddAuthorization();
 
 builder.Services.AddCatalogDal(builder.Configuration);
+builder.Services.AddHealthChecks()
+    .AddCheck<CatalogDatabaseHealthCheck>("catalog-sql", tags: new[] { "ready" })
+    .AddCheck<DistributedCacheHealthCheck>("redis", failureStatus: HealthStatus.Degraded, tags: new[] { "ready" });
+
+builder.Services.AddGrpcHealthChecks();
 
 var app = builder.Build();
 
@@ -31,6 +38,7 @@ await using (var scope = app.Services.CreateAsyncScope())
 }
 
 app.UseMiddleware<CorrelationIdMiddleware>();
+app.UseMiddleware<HttpMetricsMiddleware>("OnlineShop.Catalog");
 
 if (app.Environment.IsDevelopment())
 {
@@ -42,10 +50,8 @@ app.UseHttpsRedirection();
 app.UseAuthorization();
 
 app.MapGrpcService<Catalog.Api.Grpc.CatalogGrpcService>();
+app.MapGrpcHealthChecksService();
 app.MapControllers();
 app.MapDefaultEndpoints();
 
 app.Run();
-
-
-

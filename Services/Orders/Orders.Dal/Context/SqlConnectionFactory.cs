@@ -1,4 +1,3 @@
-
 using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.Configuration;
 
@@ -10,9 +9,11 @@ public class SqlConnectionFactory : IDbConnectionFactory
 
     public SqlConnectionFactory(IConfiguration configuration)
     {
-        _connectionString = configuration.GetConnectionString("OrdersDatabase")
+        _connectionString =
+            configuration.GetConnectionString("ordersdb")
+            ?? configuration.GetConnectionString("OrdersDatabase")
             ?? throw new InvalidOperationException(
-                "Connection string 'OrdersDatabase' was not found.");
+                "Connection string 'ordersdb' or 'OrdersDatabase' was not found.");
     }
 
     public SqlConnection CreateConnection()

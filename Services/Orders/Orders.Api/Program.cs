@@ -1,7 +1,10 @@
-﻿
+
 using Orders.Api.Middleware;
 using Orders.Bll.DependencyInjection;
 using Orders.Dal.DependencyInjection;
+using Orders.Api.HealthChecks;
+using Microsoft.Extensions.Diagnostics.HealthChecks;
+using Platform.ServiceDefaults;
 using Platform.ServiceDefaults;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -25,11 +28,16 @@ builder.Services.AddSwaggerGen();
 
 // Р РµС”СЃС‚СЂР°С†С–СЏ DAL С‚Р° BLL
 builder.Services.AddOrdersDal();
+builder.Services.AddHealthChecks()
+    .AddCheck<OrdersDatabaseHealthCheck>("orders-sql", tags: new[] { "ready" })
+    .AddCheck<DistributedCacheHealthCheck>("redis", failureStatus: HealthStatus.Degraded, tags: new[] { "ready" });
 builder.Services.AddOrdersBll();
 
 // Р РµС”СЃС‚СЂР°С†С–СЏ РѕР±СЂРѕР±РєРё РїРѕРјРёР»РѕРє
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 builder.Services.AddProblemDetails();
+
+builder.Services.AddGrpcHealthChecks();
 
 var app = builder.Build();
 
@@ -38,6 +46,7 @@ app.UseExceptionHandler();
 
 // Correlation ID РґР»СЏ РІС–РґСЃС‚РµР¶РµРЅРЅСЏ Р·Р°РїРёС‚С–РІ
 app.UseMiddleware<CorrelationIdMiddleware>();
+app.UseMiddleware<HttpMetricsMiddleware>("OnlineShop.Orders");
 
 // Swagger
 if (app.Environment.IsDevelopment())
@@ -52,12 +61,10 @@ app.UseHttpsRedirection();
 app.UseAuthorization();
 
 app.MapGrpcService<Orders.Api.Grpc.OrdersGrpcService>();
+app.MapGrpcHealthChecksService();
 app.MapControllers();
 
 // РЎС‚Р°РЅРґР°СЂС‚РЅС– СЃР»СѓР¶Р±РѕРІС– endpoints: /health С‚Р° /alive
 app.MapDefaultEndpoints();
 
 app.Run();
-
-
-

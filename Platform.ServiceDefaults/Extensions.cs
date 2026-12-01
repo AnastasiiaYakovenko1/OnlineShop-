@@ -1,8 +1,9 @@
-﻿
 using System.Diagnostics;
+using System.Text.Json;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Hosting;
 using OpenTelemetry.Metrics;
 using OpenTelemetry.Resources;
@@ -23,26 +24,44 @@ public static class Extensions
             builder.Configuration["OTEL_SERVICE_NAME"]
             ?? builder.Environment.ApplicationName;
 
-        // Health Checks
         builder.Services.AddProblemDetails();
-        builder.Services.AddHealthChecks();
+        builder.Services.AddMetrics();
 
-        // Service Discovery
+        builder.Services
+            .AddHealthChecks()
+            .AddCheck(
+                "self",
+                () => HealthCheckResult.Healthy("Service is running."),
+                tags: new[] { "live" });
+
         builder.Services.AddServiceDiscovery();
 
-        // Correlation ID
         builder.Services.AddHttpContextAccessor();
         builder.Services.AddTransient<CorrelationIdDelegatingHandler>();
 
-        // HTTP Resilience and Correlation ID propagation
         builder.Services.ConfigureHttpClientDefaults(http =>
         {
-            http.AddStandardResilienceHandler();
+            http.AddStandardResilienceHandler(options =>
+            {
+                // Retry: exponential backoff with jitter.
+                options.Retry.MaxRetryAttempts = 3;
+                options.Retry.UseJitter = true;
+                options.Retry.DisableForUnsafeHttpMethods();
+
+                // Circuit Breaker.
+                options.CircuitBreaker.FailureRatio = 0.5;
+                options.CircuitBreaker.MinimumThroughput = 8;
+                options.CircuitBreaker.SamplingDuration = TimeSpan.FromSeconds(20);
+                options.CircuitBreaker.BreakDuration = TimeSpan.FromSeconds(15);
+
+                // Timeout.
+                options.AttemptTimeout.Timeout = TimeSpan.FromSeconds(5);
+                options.TotalRequestTimeout.Timeout = TimeSpan.FromSeconds(20);
+            });
             http.AddServiceDiscovery();
             http.AddHttpMessageHandler<CorrelationIdDelegatingHandler>();
         });
 
-        // Serilog
         Log.Logger = new LoggerConfiguration()
             .MinimumLevel.Is(
                 builder.Environment.IsDevelopment()
@@ -51,9 +70,7 @@ public static class Extensions
             .MinimumLevel.Override("Microsoft", LogEventLevel.Information)
             .Enrich.FromLogContext()
             .Enrich.WithProperty("ServiceName", serviceName)
-            .Enrich.WithProperty(
-                "Environment",
-                builder.Environment.EnvironmentName)
+            .Enrich.WithProperty("Environment", builder.Environment.EnvironmentName)
             .Enrich.WithMachineName()
             .Enrich.WithThreadId()
             .WriteTo.Console(new CompactJsonFormatter())
@@ -66,7 +83,6 @@ public static class Extensions
             dispose: true,
             writeToProviders: true);
 
-        // OpenTelemetry
         builder.Services.AddOpenTelemetry()
             .ConfigureResource(resource =>
                 resource.AddService(serviceName))
@@ -76,7 +92,11 @@ public static class Extensions
                     .AddAspNetCoreInstrumentation()
                     .AddHttpClientInstrumentation()
                     .AddRuntimeInstrumentation()
-                    .AddMeter("OnlineShop.Cache");
+                    .AddMeter("OnlineShop.Cache")
+                    .AddMeter("OnlineShop.Catalog")
+                    .AddMeter("OnlineShop.Orders")
+                    .AddMeter("OnlineShop.Reviews")
+                    .AddMeter("Polly");
             })
             .WithTracing(tracing =>
             {
@@ -94,8 +114,7 @@ public static class Extensions
                         options.RecordException = true;
                     })
                     .AddSource("OnlineShop.Business")
-                    .AddSource(
-                        "MongoDB.Driver.Core.Extensions.DiagnosticSources");
+                    .AddSource("MongoDB.Driver.Core.Extensions.DiagnosticSources");
             })
             .UseOtlpExporter();
 
@@ -105,20 +124,66 @@ public static class Extensions
     public static WebApplication MapDefaultEndpoints(
         this WebApplication app)
     {
-        app.MapHealthChecks("/health").AllowAnonymous();
+        static Task WriteHealthResponse(
+            HttpContext context,
+            HealthReport report)
+        {
+            context.Response.ContentType = "application/json";
+
+            var response = new
+            {
+                status = report.Status.ToString(),
+                totalDuration = report.TotalDuration.TotalMilliseconds,
+                checks = report.Entries.Select(entry => new
+                {
+                    name = entry.Key,
+                    status = entry.Value.Status.ToString(),
+                    description = entry.Value.Description,
+                    duration = entry.Value.Duration.TotalMilliseconds
+                })
+            };
+
+            return context.Response.WriteAsync(
+                JsonSerializer.Serialize(response));
+        }
+
+        app.MapHealthChecks(
+            "/health/live",
+            new HealthCheckOptions
+            {
+                Predicate = check => check.Tags.Contains("live"),
+                ResponseWriter = WriteHealthResponse
+            }).AllowAnonymous();
+
+        app.MapHealthChecks(
+            "/health/ready",
+            new HealthCheckOptions
+            {
+                Predicate = check => check.Tags.Contains("ready"),
+                ResponseWriter = WriteHealthResponse
+            }).AllowAnonymous();
+
+        // Compatibility endpoints
+        app.MapHealthChecks(
+            "/health",
+            new HealthCheckOptions
+            {
+                Predicate = check => check.Tags.Contains("ready"),
+                ResponseWriter = WriteHealthResponse
+            }).AllowAnonymous();
 
         app.MapHealthChecks(
             "/alive",
             new HealthCheckOptions
             {
-                Predicate = _ => false
+                Predicate = check => check.Tags.Contains("live"),
+                ResponseWriter = WriteHealthResponse
             }).AllowAnonymous();
 
         return app;
     }
 }
 
-// Custom ActivitySource for business operations
 public static class OnlineShopDiagnostics
 {
     public static readonly ActivitySource ActivitySource =

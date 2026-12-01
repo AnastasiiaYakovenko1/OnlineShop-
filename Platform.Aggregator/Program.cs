@@ -1,7 +1,10 @@
-﻿using System.Diagnostics;
+using Grpc.Health.V1;
+using Platform.Aggregator;
+using System.Diagnostics;
 using System.Text.Json;
 using Catalog.Api.Protos;
 using Grpc.Core;
+using Grpc.Net.Client.Configuration;
 using Microsoft.Extensions.Caching.Distributed;
 using Orders.Api.Protos;
 using Platform.ServiceDefaults;
@@ -13,23 +16,59 @@ builder.AddServiceDefaults();
 
 // Redis distributed cache
 builder.AddRedisDistributedCache("redis");
+builder.Services.AddHealthChecks()
+    .AddCheck<DistributedCacheHealthCheck>("redis", failureStatus: Microsoft.Extensions.Diagnostics.HealthChecks.HealthStatus.Degraded, tags: new[] { "ready" });
 
 // Typed gRPC clients with Aspire service discovery
 builder.Services.AddGrpcClient<CatalogGrpc.CatalogGrpcClient>(options =>
 {
     options.Address = new Uri("https://catalog-api");
+    options.ChannelOptionsActions.Add(channelOptions =>
+        channelOptions.ServiceConfig = CreateRetryConfig(
+            new[]
+            {
+                ("catalog.CatalogGrpc", "GetProductById"),
+                ("catalog.CatalogGrpc", "GetProducts")
+            },
+            maxAttempts: 3));
 });
 
 builder.Services.AddGrpcClient<OrdersGrpc.OrdersGrpcClient>(options =>
 {
     options.Address = new Uri("https://orders-api");
+    options.ChannelOptionsActions.Add(channelOptions =>
+        channelOptions.ServiceConfig = CreateRetryConfig(
+            new[]
+            {
+                ("orders.OrdersGrpc", "GetOrderById"),
+                ("orders.OrdersGrpc", "GetCustomerOrders")
+            },
+            maxAttempts: 3));
 });
 
 builder.Services.AddGrpcClient<ReviewsGrpc.ReviewsGrpcClient>(options =>
 {
     options.Address = new Uri("https://reviews-api");
+    options.ChannelOptionsActions.Add(channelOptions =>
+        channelOptions.ServiceConfig = CreateRetryConfig(
+            new[]
+            {
+                ("reviews.ReviewsGrpc", "GetReviewsByProduct")
+            },
+            maxAttempts: 2));
 });
 
+builder.Services.AddGrpcClient<Health.HealthClient>("catalog-health", o =>
+    o.Address = new Uri("https://catalog-api"));
+builder.Services.AddGrpcClient<Health.HealthClient>("orders-health", o =>
+    o.Address = new Uri("https://orders-api"));
+builder.Services.AddGrpcClient<Health.HealthClient>("reviews-health", o =>
+    o.Address = new Uri("https://reviews-api"));
+
+builder.Services.AddHealthChecks()
+    .AddCheck<CatalogGrpcHealthCheck>("catalog-grpc", tags: new[] { "ready" })
+    .AddCheck<OrdersGrpcHealthCheck>("orders-grpc", tags: new[] { "ready" })
+    .AddCheck<ReviewsGrpcHealthCheck>("reviews-grpc", tags: new[] { "ready" });
 var app = builder.Build();
 
 app.UseMiddleware<CorrelationIdMiddleware>();
@@ -207,4 +246,33 @@ static async Task<T?> SafeCall<T>(
         logger.LogWarning(ex, "Operation {Operation} failed", operation);
         return null;
     }
+}
+
+
+static ServiceConfig CreateRetryConfig(
+    (string Service, string Method)[] methods,
+    int maxAttempts)
+{
+    var config = new ServiceConfig();
+
+    foreach (var method in methods)
+    {
+        config.MethodConfigs.Add(new MethodConfig
+        {
+            Names =
+            {
+                new MethodName(method.Service, method.Method)
+            },
+            RetryPolicy = new RetryPolicy
+            {
+                MaxAttempts = maxAttempts,
+                InitialBackoff = TimeSpan.FromMilliseconds(500),
+                MaxBackoff = TimeSpan.FromSeconds(5),
+                BackoffMultiplier = 2,
+                RetryableStatusCodes = { StatusCode.Unavailable }
+            }
+        });
+    }
+
+    return config;
 }

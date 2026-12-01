@@ -1,7 +1,8 @@
-﻿
+
 using Reviews.Application;
 using Reviews.Infrastructure;
 using Reviews.Infrastructure.Seeding;
+using Reviews.WebApi.HealthChecks;
 using Reviews.WebApi.Errors;
 using Platform.ServiceDefaults;
 
@@ -23,6 +24,10 @@ builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 // Р РµС”СЃС‚СЂР°С†С–СЏ Application С‚Р° Infrastructure.
 builder.Services.AddApplication(builder.Configuration);
 builder.Services.AddInfrastructure(builder.Configuration);
+builder.Services.AddHealthChecks()
+    .AddCheck<ReviewsMongoHealthCheck>("reviews-mongodb", tags: new[] { "ready" });
+
+builder.Services.AddGrpcHealthChecks();
 
 var app = builder.Build();
 
@@ -30,6 +35,7 @@ app.UseExceptionHandler();
 
 // Correlation ID РґР»СЏ РІС–РґСЃС‚РµР¶РµРЅРЅСЏ Р·Р°РїРёС‚С–РІ.
 app.UseMiddleware<CorrelationIdMiddleware>();
+app.UseMiddleware<HttpMetricsMiddleware>("OnlineShop.Reviews");
 
 if (app.Environment.IsDevelopment())
 {
@@ -41,6 +47,7 @@ app.UseHttpsRedirection();
 app.UseAuthorization();
 
 app.MapGrpcService<Reviews.WebApi.Grpc.ReviewsGrpcService>();
+app.MapGrpcHealthChecksService();
 app.MapControllers();
 
 // РЎР»СѓР¶Р±РѕРІС– endpoints: /health С‚Р° /alive.
@@ -56,5 +63,3 @@ using (var scope = app.Services.CreateScope())
 }
 
 app.Run();
-
-
