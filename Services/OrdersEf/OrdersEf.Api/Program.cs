@@ -1,3 +1,4 @@
+
 using FluentValidation;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -8,35 +9,45 @@ using OrdersEf.Dal;
 using OrdersEf.Dal.Data;
 using OrdersEf.Dal.Seeding;
 using OrdersEf.Api.Middleware;
-using Serilog;
+using Platform.ServiceDefaults;
 
 var builder = WebApplication.CreateBuilder(args);
 
-builder.Host.UseSerilog((context, config) => config
-    .ReadFrom.Configuration(context.Configuration)
-    .Enrich.FromLogContext()
-    .Enrich.WithProperty("Service", "OrdersEf.Api")
-    .WriteTo.Console());
+// Спільні налаштування платформи:
+// Serilog, OpenTelemetry, Health Checks, Service Discovery.
+builder.AddServiceDefaults();
 
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
+
 builder.Services.AddOrdersEfDal(builder.Configuration);
 builder.Services.AddOrdersEfBll();
 
 var app = builder.Build();
 
 app.UseExceptionHandler();
-app.UseSerilogRequestLogging();
+
+// Correlation ID для відстеження запитів між сервісами.
+app.UseMiddleware<CorrelationIdMiddleware>();
+
 if (app.Environment.IsDevelopment())
 {
     app.UseSwagger();
     app.UseSwaggerUI();
 }
+
 app.UseHttpsRedirection();
+app.UseSerilogRequestLogging();
+
+app.UseAuthorization();
+
 app.MapControllers();
+
+// Службові endpoints: /health та /alive.
+app.MapDefaultEndpoints();
 
 // Code-First: застосування міграцій та ідемпотентний seed поза Production.
 if (!app.Environment.IsProduction())

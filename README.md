@@ -1,134 +1,99 @@
-# OnlineShop — Практична робота №2
 
-## 1. Опис проєкту
+# OnlineShop — Integrated Microservices Platform
 
-OnlineShop — інформаційна система для управління інтернет-магазином. Проєкт продовжує практичну роботу №1 та реалізує трирівневу архітектуру ASP.NET Core Web API із використанням ADO.NET, Dapper та SQL Server.
+## Опис проєкту
 
-Основні функціональні можливості:
-- створення та отримання замовлень;
-- перегляд замовлень покупця;
-- зміна статусу замовлення;
-- реєстрація оплат;
-- отримання інформації про оплату;
-- обробка помилок через ProblemDetails.
+OnlineShop — інтегрована платформа електронної комерції, побудована на основі мікросервісної архітектури з використанням .NET 8 та .NET Aspire.
 
-## 2. Технології
+Платформа об'єднує три основні мікросервіси:
+- **Orders** — управління замовленнями.
+- **Catalog** — управління товарами каталогу.
+- **Reviews** — управління відгуками.
 
-- C# / .NET 8
+## Архітектура
+
+Проєкт містить такі компоненти:
+
+- **Platform.AppHost** — запуск і оркестрація всіх сервісів.
+- **Platform.ServiceDefaults** — спільні налаштування логування, моніторингу та Service Discovery.
+- **Platform.ApiGateway** — єдина точка входу до API на базі YARP.
+- **Platform.Aggregator** — агрегування даних із декількох мікросервісів.
+- **Orders API** — робота із замовленнями.
+- **Catalog API** — робота з товарами.
+- **Reviews API** — робота з відгуками.
+
+## Технології
+
+- .NET 8
+- C#
+- .NET Aspire 8.2.2
 - ASP.NET Core Web API
-- ADO.NET
-- Dapper
-- Microsoft SQL Server
-- AutoMapper
-- Swagger / OpenAPI
-- .NET Aspire
-- SQL Server Stored Procedures
+- SQL Server
+- Entity Framework Core
+- ADO.NET / Dapper
+- MongoDB
+- YARP Reverse Proxy
+- Serilog
+- OpenTelemetry
+- HTTP Resilience
 
-## 3. Архітектура проєкту
+## Бази даних
 
-Проєкт побудований за трирівневою архітектурою.
+| Сервіс | База даних | Технологія |
+|---|---|---|
+| Orders | OnlineShopOrders | SQL Server |
+| Catalog | OnlineShopCatalog | SQL Server |
+| Reviews | OnlineShopReviews | MongoDB |
 
-### Presentation Layer — Orders.Api
+Для SQL Server і MongoDB передбачені постійні Docker volumes.
 
-Відповідає за взаємодію із клієнтом:
-- HTTP-контролери;
-- маршрутизація;
-- Swagger;
-- обробка винятків;
-- формування HTTP-відповідей.
+## API Gateway
 
-### Business Logic Layer — Orders.Bll
+Gateway доступний через порт **5000**.
 
-Відповідає за бізнес-логіку:
-- DTO;
-- сервіси замовлень та оплат;
-- перевірка бізнес-правил;
-- AutoMapper;
-- управління транзакціями через Unit of Work.
+Маршрути:
+- `/api/orders/{**catch-all}` — Orders API.
+- `/api/products/{**catch-all}` — Catalog API.
+- `/api/reviews/{**catch-all}` — Reviews API.
+- `/api/aggregator/{**catch-all}` — Aggregator.
 
-### Data Access Layer — Orders.Dal
+## Aggregator
 
-Відповідає за доступ до SQL Server:
-- Generic Repository;
-- Dapper-репозиторії;
-- ADO.NET-репозиторій;
-- спільне підключення до БД;
-- транзакції;
-- Unit of Work.
+Aggregator об'єднує дані з Orders, Catalog та Reviews.
 
-### Domain Layer — Orders.Domain
+Приклад endpoint:
 
-Містить:
-- сутності предметної області;
-- перерахування статусів;
-- доменні винятки.
+`GET /api/aggregator/orders/{id}`
 
-## 4. Структура проєкту
+Запити до сервісів виконуються паралельно. Якщо один із сервісів недоступний, Aggregator може повернути частковий результат із переліком помилок.
 
-```text
-OnlineShop/
-├── Platform.slnx
-├── Platform.AppHost/
-│   ├── Platform.AppHost.csproj
-│   └── Program.cs
-├── Services/
-│   └── Orders/
-│       ├── Orders.Api/
-│       ├── Orders.Bll/
-│       ├── Orders.Dal/
-│       └── Orders.Domain/
-├── db/
-│   ├── p1/
-│   ├── p2/
-│   └── p3/
-├── docs/
-└── README.md
-```
+## Моніторинг і логування
 
-## 5. Робота з базою даних
+Platform.ServiceDefaults забезпечує:
+- структуроване логування через Serilog;
+- JSON-формат логів;
+- Correlation ID для відстеження запитів;
+- OpenTelemetry для трасування та метрик;
+- Health Checks: `/health` та `/alive`;
+- Service Discovery;
+- HTTP Resilience.
 
-Для роботи використовується Microsoft SQL Server та база даних `OnlineShopOrders`, створена в межах практичної роботи №1.
+## Запуск проєкту
 
-Рядок підключення задається в `Orders.Api/appsettings.json`:
+1. Встановити .NET 8 SDK.
+2. Встановити Docker Desktop.
+3. Налаштувати секретний параметр `sql-password` для AppHost.
+4. Відкрити рішення `Platform.slnx`.
+5. Запустити проєкт `Platform.AppHost`.
 
-```json
-{
-  "ConnectionStrings": {
-    "OrdersDatabase": "Server=localhost,1433;Database=OnlineShopOrders;User Id=sa;Password=YourStrong!Passw0rd;TrustServerCertificate=True;"
-  }
-}
-```
+Aspire Dashboard відображатиме стан сервісів, їхні endpoints, логи та трасування.
 
-Перед запуском необхідно налаштувати власні параметри підключення до SQL Server.
+## Структура проєкту
 
-SQL-скрипти першої практичної роботи розташовані в `db/p1/
-
-## Практичне заняття №04 — Reviews: Clean Architecture + CQRS + MongoDB
-
-### Напрямок залежностей
-- Reviews.Domain: сутності, Value Objects, винятки, репозиторний контракт; не залежить від інших проєктів.
-- Reviews.Application: MediatR Commands/Queries, FluentValidation, Pipeline Behaviors, DTO та IReviewQueries; залежить лише від Domain.
-- Reviews.Infrastructure: MongoDB Driver, MongoDbContext, BSON-мапінг, репозиторії, індекси, seeding; залежить від Application і Domain.
-- Reviews.WebApi: контролери через ISender, Swagger, DI, ProblemDetails; залежить від Application та Infrastructure.
-
-### MongoDB
-Database `OnlineShopReviews`; collections `reviews`, `discussions`, `ratings`.
-
-У `reviews` збережено модель Лаб. 01: productId, customerId, rating, text, createdAt, productSnapshot{name,priceAtReview,category}, comments[{authorId,text,createdAt}], helpfulVotes, isPublished. Технічні поля: _id, updatedAt, version.
-
-Окремі ідемпотентні `IDataSeeder` реалізації наповнюють reviews, discussions і ratings. Скрипти в `db/p3`: collections.js, seed.js, indexes.js.
-
-### Запуск
-1. Запустити MongoDB на localhost:27017.
-2. Виконати `mongosh db/p3/collections.js`, потім `mongosh db/p3/seed.js`, потім `mongosh db/p3/indexes.js` з кореня репозиторію.
-3. Додати проєкти до існуючого Platform.slnx.
-4. Запустити `Reviews.WebApi`; Swagger: `/swagger`.
-
-### API
-GET `/api/reviews?productId=PHONE-001&page=1&pageSize=20`
-GET `/api/reviews/{id}`
-POST `/api/reviews`
-PUT `/api/reviews/{id}` (з `If-Match: "0"`)
-DELETE `/api/reviews/{id}` (з `If-Match: "0"`)
-
-Проєкт підготовлено для .NET 8. Перед демонстрацією необхідно виконати збірку та перевірити підключення до MongoDB у середовищі з .NET 8 SDK.
+- `Platform.AppHost`
+- `Platform.ServiceDefaults`
+- `Platform.ApiGateway`
+- `Platform.Aggregator`
+- `Services/Orders`
+- `Services/Catalog`
+- `Services/Review`
