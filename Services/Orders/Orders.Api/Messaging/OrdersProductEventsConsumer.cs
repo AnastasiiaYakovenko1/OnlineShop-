@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using System.Text;
 using System.Text.Json;
 using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.Configuration;
@@ -51,6 +53,32 @@ public sealed class OrdersProductEventsConsumer : BackgroundService
 
         consumer.ReceivedAsync += async (_, ea) =>
         {
+            ActivityContext parentContext = default;
+            var headers = ea.BasicProperties.Headers;
+
+            if (headers != null &&
+                headers.TryGetValue("traceparent", out var traceParentValue))
+            {
+                var traceParent = traceParentValue is byte[] bytes
+                    ? Encoding.UTF8.GetString(bytes)
+                    : traceParentValue?.ToString();
+
+                if (!string.IsNullOrWhiteSpace(traceParent))
+                {
+                    ActivityContext.TryParse(
+                        traceParent, null, out parentContext);
+                }
+            }
+
+            using var activity = MessagingDiagnostics.ActivitySource.StartActivity(
+                "rabbitmq.process",
+                ActivityKind.Consumer,
+                parentContext);
+
+            activity?.SetTag("messaging.system", "rabbitmq");
+            activity?.SetTag("messaging.destination", ea.RoutingKey);
+            activity?.SetTag("messaging.message.id", ea.BasicProperties.MessageId);
+
             try
             {
                 var eventType = ea.BasicProperties.Type;

@@ -114,6 +114,7 @@ public static class Extensions
                         options.RecordException = true;
                     })
                     .AddSource("OnlineShop.Business")
+                    .AddSource("Platform.Messaging")
                     .AddSource("MongoDB.Driver.Core.Extensions.DiagnosticSources");
             })
             .UseOtlpExporter();
