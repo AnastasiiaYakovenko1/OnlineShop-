@@ -1,36 +1,39 @@
-
+﻿
 var builder = DistributedApplication.CreateBuilder(args);
+var redis = builder.AddRedis("redis")
+    .WithDataVolume("onlineshop-redis-data")
+    .WithLifetime(ContainerLifetime.Persistent);
 
-// Секретний пароль SQL Server.
+// РЎРµРєСЂРµС‚РЅРёР№ РїР°СЂРѕР»СЊ SQL Server.
 var sqlPassword = builder.AddParameter("sql-password", secret: true);
 
-// SQL Server із постійним сховищем.
+// SQL Server С–Р· РїРѕСЃС‚С–Р№РЅРёРј СЃС…РѕРІРёС‰РµРј.
 var sql = builder.AddSqlServer("sql", password: sqlPassword)
     .WithDataVolume("onlineshop-sql-data")
     .WithLifetime(ContainerLifetime.Persistent);
 
-// Окремі бази даних для Orders і Catalog.
+// РћРєСЂРµРјС– Р±Р°Р·Рё РґР°РЅРёС… РґР»СЏ Orders С– Catalog.
 var ordersDb = sql.AddDatabase("ordersdb", "OnlineShopOrders");
 var catalogDb = sql.AddDatabase("catalogdb", "OnlineShopCatalog");
 
-// MongoDB для Reviews.
+// MongoDB РґР»СЏ Reviews.
 var mongo = builder.AddMongoDB("mongo")
     .WithDataVolume("onlineshop-mongo-data")
     .WithLifetime(ContainerLifetime.Persistent);
 
 var reviewsDb = mongo.AddDatabase("OnlineShopReviews");
 
-// Мікросервіс Orders.
+// РњС–РєСЂРѕСЃРµСЂРІС–СЃ Orders.
 var orders = builder.AddProject<Projects.Orders_Api>("orders-api")
     .WithReference(ordersDb)
     .WaitFor(ordersDb);
 
-// Мікросервіс Catalog.
+// РњС–РєСЂРѕСЃРµСЂРІС–СЃ Catalog.
 var catalog = builder.AddProject<Projects.Catalog_Api>("catalog-api")
     .WithReference(catalogDb)
     .WaitFor(catalogDb);
 
-// Мікросервіс Reviews.
+// РњС–РєСЂРѕСЃРµСЂРІС–СЃ Reviews.
 var reviews = builder.AddProject<Projects.Review_WebApi>("reviews-api")
     .WithReference(reviewsDb)
     .WaitFor(reviewsDb);
@@ -57,3 +60,4 @@ var gateway = builder.AddProject<Projects.Platform_ApiGateway>("api-gateway")
     .WithHttpEndpoint(port: 5000, targetPort: 8080, name: "http");
 
 builder.Build().Run();
+

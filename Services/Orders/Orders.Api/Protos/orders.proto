@@ -1,0 +1,30 @@
+﻿syntax = "proto3";
+
+option csharp_namespace = "Orders.Api.Protos";
+package orders;
+
+service OrdersGrpc {
+  rpc GetOrderById (OrderRequest) returns (OrderReply);
+  rpc GetCustomerOrders (CustomerOrdersRequest) returns (OrderListReply);
+}
+
+message OrderRequest {
+  int32 order_id = 1;
+}
+
+message CustomerOrdersRequest {
+  int32 customer_id = 1;
+}
+
+message OrderReply {
+  int32 order_id = 1;
+  string order_number = 2;
+  int32 customer_id = 3;
+  string order_date = 4;
+  string status = 5;
+  double total_amount = 6;
+}
+
+message OrderListReply {
+  repeated OrderReply orders = 1;
+}

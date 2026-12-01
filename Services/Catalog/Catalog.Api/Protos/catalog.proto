@@ -1,0 +1,29 @@
+﻿syntax = "proto3";
+
+option csharp_namespace = "Catalog.Api.Protos";
+package catalog;
+
+service CatalogGrpc {
+  rpc GetProductById (ProductRequest) returns (ProductReply);
+  rpc GetProducts (EmptyRequest) returns (ProductListReply);
+}
+
+message EmptyRequest {}
+
+message ProductRequest {
+  int32 id = 1;
+}
+
+message ProductReply {
+  int32 id = 1;
+  string name = 2;
+  string description = 3;
+  double price = 4;
+  int32 stock = 5;
+  string category = 6;
+  string image_url = 7;
+}
+
+message ProductListReply {
+  repeated ProductReply products = 1;
+}

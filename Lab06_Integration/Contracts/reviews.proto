@@ -1,0 +1,16 @@
+syntax = "proto3";
+option csharp_namespace = "OnlineShop.Grpc.Reviews";
+package reviews;
+
+service ReviewsGrpc {
+  rpc GetReviewsByProduct (GetReviewsRequest) returns (ReviewsReply);
+}
+message GetReviewsRequest { string product_id = 1; }
+message ReviewReply {
+  string id = 1;
+  string product_id = 2;
+  string author = 3;
+  int32 rating = 4;
+  string comment = 5;
+}
+message ReviewsReply { repeated ReviewReply reviews = 1; }

@@ -1,0 +1,37 @@
+﻿syntax = "proto3";
+
+option csharp_namespace = "Reviews.WebApi.Protos";
+package reviews;
+
+service ReviewsGrpc {
+  rpc GetReviewsByProduct (ReviewsRequest) returns (ReviewsReply);
+}
+
+message ReviewsRequest {
+  string product_id = 1;
+  int32 page = 2;
+  int32 page_size = 3;
+}
+
+message ReviewItem {
+  string id = 1;
+  string product_id = 2;
+  string customer_id = 3;
+  int32 rating = 4;
+  string text = 5;
+  string product_name = 6;
+  double price_at_review = 7;
+  string category = 8;
+  int32 comments_count = 9;
+  int32 helpful_votes = 10;
+  bool is_published = 11;
+  int32 version = 12;
+  string created_at = 13;
+}
+
+message ReviewsReply {
+  repeated ReviewItem reviews = 1;
+  int32 total_count = 2;
+  int32 page = 3;
+  int32 page_size = 4;
+}

@@ -1,0 +1,16 @@
+syntax = "proto3";
+option csharp_namespace = "OnlineShop.Grpc.Catalog";
+package catalog;
+
+service CatalogGrpc {
+  rpc GetProduct (GetProductRequest) returns (ProductReply);
+}
+message GetProductRequest { string id = 1; }
+message ProductReply {
+  string id = 1;
+  string name = 2;
+  string description = 3;
+  double price = 4;
+  int32 stock = 5;
+  string category = 6;
+}

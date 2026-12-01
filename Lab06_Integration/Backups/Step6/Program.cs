@@ -1,0 +1,56 @@
+﻿
+using Orders.Api.Middleware;
+using Orders.Bll.DependencyInjection;
+using Orders.Dal.DependencyInjection;
+using Platform.ServiceDefaults;
+
+var builder = WebApplication.CreateBuilder(args);
+
+// РЎРїС–Р»СЊРЅС– РЅР°Р»Р°С€С‚СѓРІР°РЅРЅСЏ РїР»Р°С‚С„РѕСЂРјРё:
+// Serilog, OpenTelemetry, Health Checks, Service Discovery.
+builder.AddServiceDefaults();
+
+// Р РµС”СЃС‚СЂР°С†С–СЏ РєРѕРЅС‚СЂРѕР»РµСЂС–РІ
+builder.Services.AddControllers();
+builder.Services.AddGrpc();
+
+// Р РµС”СЃС‚СЂР°С†С–СЏ Swagger
+builder.Services.AddEndpointsApiExplorer();
+builder.Services.AddSwaggerGen();
+
+// Р РµС”СЃС‚СЂР°С†С–СЏ DAL С‚Р° BLL
+builder.Services.AddOrdersDal();
+builder.Services.AddOrdersBll();
+
+// Р РµС”СЃС‚СЂР°С†С–СЏ РѕР±СЂРѕР±РєРё РїРѕРјРёР»РѕРє
+builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
+builder.Services.AddProblemDetails();
+
+var app = builder.Build();
+
+// РћР±СЂРѕР±РєР° РїРѕРјРёР»РѕРє
+app.UseExceptionHandler();
+
+// Correlation ID РґР»СЏ РІС–РґСЃС‚РµР¶РµРЅРЅСЏ Р·Р°РїРёС‚С–РІ
+app.UseMiddleware<CorrelationIdMiddleware>();
+
+// Swagger
+if (app.Environment.IsDevelopment())
+{
+    app.UseSwagger();
+    app.UseSwaggerUI();
+}
+
+// РњР°СЂС€СЂСѓС‚РёР·Р°С†С–СЏ
+app.UseHttpsRedirection();
+
+app.UseAuthorization();
+
+app.MapGrpcService<Orders.Api.Grpc.OrdersGrpcService>();
+app.MapControllers();
+
+// РЎС‚Р°РЅРґР°СЂС‚РЅС– СЃР»СѓР¶Р±РѕРІС– endpoints: /health С‚Р° /alive
+app.MapDefaultEndpoints();
+
+app.Run();
+

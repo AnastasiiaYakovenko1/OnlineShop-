@@ -1,0 +1,20 @@
+syntax = "proto3";
+option csharp_namespace = "OnlineShop.Grpc.Orders";
+package orders;
+
+service OrdersGrpc {
+  rpc GetOrder (GetOrderRequest) returns (OrderReply);
+}
+message GetOrderRequest { string id = 1; }
+message OrderItemReply {
+  string product_id = 1;
+  string product_name = 2;
+  int32 units = 3;
+  double unit_price = 4;
+}
+message OrderReply {
+  string id = 1;
+  string customer_id = 2;
+  string status = 3;
+  repeated OrderItemReply items = 4;
+}

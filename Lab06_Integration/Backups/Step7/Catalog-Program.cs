@@ -1,0 +1,48 @@
+﻿
+using Catalog.Dal.Data;
+using Catalog.Dal.DependencyInjection;
+using Microsoft.EntityFrameworkCore;
+using Platform.ServiceDefaults;
+
+var builder = WebApplication.CreateBuilder(args);
+
+builder.AddServiceDefaults();
+builder.AddRedisDistributedCache("redis");
+builder.Services.AddMemoryCache(options => options.SizeLimit = 1024);
+builder.Services.AddScoped<Catalog.Api.Caching.CatalogCache>();
+
+builder.Services.AddControllers();
+builder.Services.AddGrpc();
+builder.Services.AddEndpointsApiExplorer();
+builder.Services.AddSwaggerGen();
+builder.Services.AddAuthorization();
+
+builder.Services.AddCatalogDal(builder.Configuration);
+
+var app = builder.Build();
+
+// РђРІС‚РѕРјР°С‚РёС‡РЅРµ Р·Р°СЃС‚РѕСЃСѓРІР°РЅРЅСЏ РјС–РіСЂР°С†С–Р№ Catalog.
+await using (var scope = app.Services.CreateAsyncScope())
+{
+    var db = scope.ServiceProvider.GetRequiredService<CatalogDbContext>();
+    await db.Database.MigrateAsync();
+}
+
+app.UseMiddleware<CorrelationIdMiddleware>();
+
+if (app.Environment.IsDevelopment())
+{
+    app.UseSwagger();
+    app.UseSwaggerUI();
+}
+
+app.UseHttpsRedirection();
+app.UseAuthorization();
+
+app.MapGrpcService<Catalog.Api.Grpc.CatalogGrpcService>();
+app.MapControllers();
+app.MapDefaultEndpoints();
+
+app.Run();
+
+

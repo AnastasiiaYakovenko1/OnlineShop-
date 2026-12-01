@@ -1,182 +1,188 @@
-
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using System.Text.Json;
-using Platform.Aggregator.Clients;
-using Platform.Aggregator.Models;
+using Catalog.Api.Protos;
+using Grpc.Core;
+using Microsoft.Extensions.Caching.Distributed;
+using Orders.Api.Protos;
 using Platform.ServiceDefaults;
+using Reviews.WebApi.Protos;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// Спільні налаштування платформи.
 builder.AddServiceDefaults();
 
-// Реєстрація HTTP-клієнтів мікросервісів.
-// Correlation ID та Service Discovery налаштовуються через ServiceDefaults.
-builder.Services.AddHttpClient<OrdersClient>(client =>
+// Redis distributed cache
+builder.AddRedisDistributedCache("redis");
+
+// Typed gRPC clients with Aspire service discovery
+builder.Services.AddGrpcClient<CatalogGrpc.CatalogGrpcClient>(options =>
 {
-    client.BaseAddress = new Uri("https+http://orders-api/");
+    options.Address = new Uri("https://catalog-api");
 });
 
-builder.Services.AddHttpClient<CatalogClient>(client =>
+builder.Services.AddGrpcClient<OrdersGrpc.OrdersGrpcClient>(options =>
 {
-    client.BaseAddress = new Uri("https+http://catalog-api/");
+    options.Address = new Uri("https://orders-api");
 });
 
-builder.Services.AddHttpClient<ReviewsClient>(client =>
+builder.Services.AddGrpcClient<ReviewsGrpc.ReviewsGrpcClient>(options =>
 {
-    client.BaseAddress = new Uri("https+http://reviews-api/");
+    options.Address = new Uri("https://reviews-api");
 });
 
 var app = builder.Build();
 
 app.UseMiddleware<CorrelationIdMiddleware>();
-
 app.MapDefaultEndpoints();
 
-// Отримання повної інформації про замовлення.
-app.MapGet("/api/aggregator/orders/{id}", async (
-    string id,
-    OrdersClient orders,
-    CatalogClient catalog,
-    ReviewsClient reviews,
+app.MapGet("/api/aggregator/orders/{id:int}", async (
+    int id,
+    OrdersGrpc.OrdersGrpcClient ordersClient,
+    CatalogGrpc.CatalogGrpcClient catalogClient,
+    ReviewsGrpc.ReviewsGrpcClient reviewsClient,
+    IDistributedCache cache,
     ILogger<Program> logger,
     CancellationToken cancellationToken) =>
 {
+    var cacheKey = $"aggregator:order:v1:{id}";
+
+    // L2 Redis cache lookup
+    try
+    {
+        var cached = await cache.GetStringAsync(cacheKey, cancellationToken);
+        if (!string.IsNullOrWhiteSpace(cached))
+        {
+            logger.LogInformation("Aggregator cache hit L2: {CacheKey}", cacheKey);
+            return Results.Content(cached, "application/json");
+        }
+    }
+    catch (Exception ex) when (ex is not OperationCanceledException)
+    {
+        logger.LogWarning(ex, "Redis cache read failed for {CacheKey}", cacheKey);
+    }
+
+    logger.LogInformation("Aggregator cache miss L2: {CacheKey}", cacheKey);
+
     using var activity = OnlineShopDiagnostics.ActivitySource.StartActivity(
-        "aggregator.full-order",
+        "aggregator.grpc-order",
         ActivityKind.Internal);
 
     activity?.SetTag("order.id", id);
 
-    var started = Stopwatch.GetTimestamp();
+    var timer = Stopwatch.StartNew();
     var failures = new List<string>();
 
-    // Отримуємо замовлення.
-    var order = await SafeAsync(
+    // Order and catalog are independent, so request them concurrently.
+    var orderTask = SafeCall(
         "orders",
-        () => orders.GetOrderAsync(id, cancellationToken),
+        async () => await ordersClient.GetOrderByIdAsync(
+            new OrderRequest { OrderId = id },
+            cancellationToken: cancellationToken).ResponseAsync,
         failures,
         logger,
         cancellationToken);
 
-    // Визначаємо ID товарів у замовленні.
-    var productIds = ExtractProductIds(order).ToArray();
+    var catalogTask = SafeCall(
+        "catalog",
+        async () => await catalogClient.GetProductsAsync(
+            new EmptyRequest(),
+            cancellationToken: cancellationToken).ResponseAsync,
+        failures,
+        logger,
+        cancellationToken);
 
-    // Незалежні запити до Catalog та Reviews виконуються паралельно.
-    var productTasks = productIds.Select(productId =>
-        SafeAsync(
-            $"catalog product {productId}",
-            () => catalog.GetProductAsync(productId, cancellationToken),
+    await Task.WhenAll(orderTask, catalogTask);
+
+    var order = await orderTask;
+    var catalog = await catalogTask;
+
+    var products = catalog?.Products.ToList() ?? [];
+
+    // Fetch reviews for catalog products concurrently.
+    var reviewTasks = products.Select(product =>
+        SafeCall(
+            $"reviews:{product.Id}",
+            async () => await reviewsClient.GetReviewsByProductAsync(
+                new ReviewsRequest
+                {
+                    ProductId = product.Id.ToString(),
+                    Page = 1,
+                    PageSize = 10
+                },
+                cancellationToken: cancellationToken).ResponseAsync,
             failures,
             logger,
             cancellationToken))
         .ToArray();
 
-    var reviewTasks = productIds.Select(productId =>
-        SafeAsync(
-            $"reviews for product {productId}",
-            () => reviews.GetReviewsAsync(productId, cancellationToken),
-            failures,
-            logger,
-            cancellationToken))
-        .ToArray();
+    await Task.WhenAll(reviewTasks);
 
-    await Task.WhenAll(
-        productTasks.Cast<Task>().Concat(reviewTasks));
+    var reviews = reviewTasks
+        .SelectMany(task => task.Result?.Reviews ?? [])
+        .ToList();
 
-    var products = productTasks
-        .Where(task => task.Result.HasValue)
-        .Select(task => task.Result!.Value)
-        .ToArray();
-
-    var reviewResults = reviewTasks
-        .Where(task => task.Result.HasValue)
-        .Select(task => task.Result!.Value)
-        .ToArray();
+    timer.Stop();
 
     logger.LogInformation(
-        "Aggregator composed order {OrderId} in {DurationMs} ms; partial failures: {FailureCount}",
-        id,
-        Stopwatch.GetElapsedTime(started).TotalMilliseconds,
+        "Aggregator completed in {DurationMs} ms. Failures: {FailureCount}",
+        timer.Elapsed.TotalMilliseconds,
         failures.Count);
 
-    return Results.Ok(
-        new FullOrderDto(order, products, reviewResults, failures));
+    var response = new
+    {
+        Order = order,
+        Products = products,
+        Reviews = reviews,
+        Failures = failures,
+        IsPartial = failures.Count > 0
+    };
+
+    var json = JsonSerializer.Serialize(response);
+
+    // Cache only complete responses, never partial results.
+    if (failures.Count == 0 && order is not null)
+    {
+        try
+        {
+            await cache.SetStringAsync(
+                cacheKey,
+                json,
+                new DistributedCacheEntryOptions
+                {
+                    AbsoluteExpirationRelativeToNow = TimeSpan.FromSeconds(45)
+                },
+                cancellationToken);
+
+            logger.LogInformation("Aggregator response cached in Redis: {CacheKey}", cacheKey);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            logger.LogWarning(ex, "Redis cache write failed for {CacheKey}", cacheKey);
+        }
+    }
+
+    return Results.Content(json, "application/json");
 });
 
 app.Run();
 
-// Витягування ID товарів із відповіді Orders.
-static IEnumerable<string> ExtractProductIds(JsonElement? order)
-{
-    if (order is not { ValueKind: JsonValueKind.Object } value)
-        return [];
-
-    if (!TryGet(value, "items", out var items) &&
-        !TryGet(value, "orderItems", out items) &&
-        !TryGet(value, "orderDetails", out items))
-        return [];
-
-    if (items.ValueKind != JsonValueKind.Array)
-        return [];
-
-    return items.EnumerateArray()
-        .Select(item =>
-        {
-            if (TryGet(item, "productId", out var id) ||
-                TryGet(item, "ProductId", out id))
-                return id.ToString();
-
-            return null;
-        })
-        .Where(id => !string.IsNullOrWhiteSpace(id))
-        .Select(id => id!)
-        .Distinct(StringComparer.OrdinalIgnoreCase);
-}
-
-// Пошук властивості JSON без залежності від регістру.
-static bool TryGet(
-    JsonElement element,
-    string name,
-    out JsonElement value)
-{
-    if (element.ValueKind == JsonValueKind.Object)
-    {
-        foreach (var property in element.EnumerateObject())
-        {
-            if (string.Equals(
-                property.Name,
-                name,
-                StringComparison.OrdinalIgnoreCase))
-            {
-                value = property.Value;
-                return true;
-            }
-        }
-    }
-
-    value = default;
-    return false;
-}
-
-// Безпечне виконання запитів до мікросервісів.
-static async Task<JsonElement?> SafeAsync(
+static async Task<T?> SafeCall<T>(
     string operation,
-    Func<Task<JsonElement>> action,
+    Func<Task<T>> action,
     List<string> failures,
     ILogger logger,
     CancellationToken cancellationToken)
+    where T : class
 {
     try
     {
         return await action();
     }
-    catch (OperationCanceledException)
-        when (cancellationToken.IsCancellationRequested)
+    catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
     {
         throw;
     }
-    catch (Exception exception)
+    catch (RpcException ex)
     {
         lock (failures)
         {
@@ -184,10 +190,21 @@ static async Task<JsonElement?> SafeAsync(
         }
 
         logger.LogWarning(
-            exception,
-            "Aggregator dependency {Dependency} failed; returning partial response",
-            operation);
+            ex,
+            "gRPC operation {Operation} failed with status {Status}",
+            operation,
+            ex.StatusCode);
 
+        return null;
+    }
+    catch (Exception ex)
+    {
+        lock (failures)
+        {
+            failures.Add(operation);
+        }
+
+        logger.LogWarning(ex, "Operation {Operation} failed", operation);
         return null;
     }
 }

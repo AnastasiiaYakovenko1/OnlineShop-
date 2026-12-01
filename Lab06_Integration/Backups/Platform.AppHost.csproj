@@ -1,0 +1,31 @@
+
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsAspireHost>true</IsAspireHost>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Aspire.Hosting.AppHost" Version="8.2.2" />
+    <PackageReference Include="Aspire.Hosting.SqlServer" Version="8.2.2" />
+    <PackageReference Include="Aspire.Hosting.MongoDB" Version="8.2.2" />
+
+    <ProjectReference Include="..\Platform.ApiGateway\Platform.ApiGateway.csproj"
+                      IsAspireProjectResource="true" />
+
+    <ProjectReference Include="..\Platform.Aggregator\Platform.Aggregator.csproj"
+                      IsAspireProjectResource="true" />
+
+    <ProjectReference Include="..\Services\Orders\Orders.Api\Orders.Api.csproj"
+                      IsAspireProjectResource="true" />
+
+    <ProjectReference Include="..\Services\Catalog\Catalog.Api\Catalog.Api.csproj"
+                      IsAspireProjectResource="true" />
+
+    <ProjectReference Include="..\Services\Review\Review.WebApi\Review.WebApi.csproj"
+                      IsAspireProjectResource="true" />
+  </ItemGroup>
+</Project>

@@ -1,4 +1,4 @@
-
+﻿
 using Orders.Api.Middleware;
 using Orders.Bll.DependencyInjection;
 using Orders.Dal.DependencyInjection;
@@ -6,31 +6,37 @@ using Platform.ServiceDefaults;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// Спільні налаштування платформи:
+// РЎРїС–Р»СЊРЅС– РЅР°Р»Р°С€С‚СѓРІР°РЅРЅСЏ РїР»Р°С‚С„РѕСЂРјРё:
 // Serilog, OpenTelemetry, Health Checks, Service Discovery.
 builder.AddServiceDefaults();
+builder.AddRedisDistributedCache("redis");
+builder.Services.AddMemoryCache(options => options.SizeLimit = 1024);
+builder.Services.AddScoped<Orders.Api.Caching.OrdersCache>();
 
-// Реєстрація контролерів
+// Р РµС”СЃС‚СЂР°С†С–СЏ РєРѕРЅС‚СЂРѕР»РµСЂС–РІ
 builder.Services.AddControllers();
+builder.Services.AddTransient<Orders.Api.Interceptors.OrdersGrpcInterceptor>();
+builder.Services.AddGrpc(options =>
+    options.Interceptors.Add<Orders.Api.Interceptors.OrdersGrpcInterceptor>());
 
-// Реєстрація Swagger
+// Р РµС”СЃС‚СЂР°С†С–СЏ Swagger
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 
-// Реєстрація DAL та BLL
+// Р РµС”СЃС‚СЂР°С†С–СЏ DAL С‚Р° BLL
 builder.Services.AddOrdersDal();
 builder.Services.AddOrdersBll();
 
-// Реєстрація обробки помилок
+// Р РµС”СЃС‚СЂР°С†С–СЏ РѕР±СЂРѕР±РєРё РїРѕРјРёР»РѕРє
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 builder.Services.AddProblemDetails();
 
 var app = builder.Build();
 
-// Обробка помилок
+// РћР±СЂРѕР±РєР° РїРѕРјРёР»РѕРє
 app.UseExceptionHandler();
 
-// Correlation ID для відстеження запитів
+// Correlation ID РґР»СЏ РІС–РґСЃС‚РµР¶РµРЅРЅСЏ Р·Р°РїРёС‚С–РІ
 app.UseMiddleware<CorrelationIdMiddleware>();
 
 // Swagger
@@ -40,14 +46,18 @@ if (app.Environment.IsDevelopment())
     app.UseSwaggerUI();
 }
 
-// Маршрутизація
+// РњР°СЂС€СЂСѓС‚РёР·Р°С†С–СЏ
 app.UseHttpsRedirection();
 
 app.UseAuthorization();
 
+app.MapGrpcService<Orders.Api.Grpc.OrdersGrpcService>();
 app.MapControllers();
 
-// Стандартні службові endpoints: /health та /alive
+// РЎС‚Р°РЅРґР°СЂС‚РЅС– СЃР»СѓР¶Р±РѕРІС– endpoints: /health С‚Р° /alive
 app.MapDefaultEndpoints();
 
 app.Run();
+
+
+

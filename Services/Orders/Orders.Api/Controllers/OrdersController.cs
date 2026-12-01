@@ -1,5 +1,5 @@
-
-using Microsoft.AspNetCore.Mvc;
+﻿using Microsoft.AspNetCore.Mvc;
+using Orders.Api.Caching;
 using Orders.Bll.DTOs;
 using Orders.Bll.Services;
 
@@ -7,78 +7,61 @@ namespace Orders.Api.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
-public class OrdersController : ControllerBase
+public class OrdersController(
+    IOrderService orderService,
+    OrdersCache cache) : ControllerBase
 {
-    private readonly IOrderService _orderService;
-
-    public OrdersController(IOrderService orderService)
-    {
-        _orderService = orderService;
-    }
-
-    // Отримання замовлення за ID
     [HttpGet("{id:int}")]
-    [ProducesResponseType(typeof(OrderDto), StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<ActionResult<OrderDto>> GetById(
-        int id,
-        CancellationToken cancellationToken)
+        int id, CancellationToken ct)
     {
-        var order = await _orderService.GetOrderByIdAsync(
-            id,
-            cancellationToken);
+        var key = $"orders:order:v1:{id}";
+        var order = await cache.GetAsync<OrderDto>(key, ct);
+
+        if (order is null)
+        {
+            order = await orderService.GetOrderByIdAsync(id, ct);
+            await cache.SetAsync(key, order, ct);
+        }
 
         return Ok(order);
     }
 
-    // Отримання замовлень конкретного покупця
     [HttpGet("customer/{customerId:int}")]
-    [ProducesResponseType(typeof(IEnumerable<OrderDto>), StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
     public async Task<ActionResult<IEnumerable<OrderDto>>> GetCustomerOrders(
-        int customerId,
-        CancellationToken cancellationToken)
+        int customerId, CancellationToken ct)
     {
-        var orders = await _orderService.GetCustomerOrdersAsync(
-            customerId,
-            cancellationToken);
+        var key = $"orders:customer:v1:{customerId}";
+        var orders = await cache.GetAsync<List<OrderDto>>(key, ct);
+
+        if (orders is null)
+        {
+            orders = (await orderService.GetCustomerOrdersAsync(customerId, ct)).ToList();
+            await cache.SetAsync(key, orders, ct);
+        }
 
         return Ok(orders);
     }
 
-    // Створення нового замовлення
     [HttpPost]
-    [ProducesResponseType(typeof(OrderDto), StatusCodes.Status201Created)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
-    [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<ActionResult<OrderDto>> Create(
-        [FromBody] CreateOrderDto dto,
-        CancellationToken cancellationToken)
+        [FromBody] CreateOrderDto dto, CancellationToken ct)
     {
-        var order = await _orderService.CreateOrderAsync(
-            dto,
-            cancellationToken);
+        var order = await orderService.CreateOrderAsync(dto, ct);
+        await cache.RemoveAsync($"orders:customer:v1:{order.CustomerId}", ct);
 
-        return CreatedAtAction(
-            nameof(GetById),
-            new { id = order.OrderId },
-            order);
+        return CreatedAtAction(nameof(GetById), new { id = order.OrderId }, order);
     }
 
-    // Зміна статусу замовлення
     [HttpPatch("{id:int}/status")]
-    [ProducesResponseType(StatusCodes.Status204NoContent)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> ChangeStatus(
-        int id,
-        [FromBody] UpdateOrderStatusDto dto,
-        CancellationToken cancellationToken)
+        int id, [FromBody] UpdateOrderStatusDto dto, CancellationToken ct)
     {
-        await _orderService.ChangeOrderStatusAsync(
-            id,
-            dto,
-            cancellationToken);
+        var order = await orderService.GetOrderByIdAsync(id, ct);
+        await orderService.ChangeOrderStatusAsync(id, dto, ct);
+
+        await cache.RemoveAsync($"orders:order:v1:{id}", ct);
+        await cache.RemoveAsync($"orders:customer:v1:{order.CustomerId}", ct);
 
         return NoContent();
     }

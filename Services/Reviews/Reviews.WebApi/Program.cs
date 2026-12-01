@@ -1,4 +1,4 @@
-
+﻿
 using Reviews.Application;
 using Reviews.Infrastructure;
 using Reviews.Infrastructure.Seeding;
@@ -7,17 +7,20 @@ using Platform.ServiceDefaults;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// Спільні налаштування платформи:
+// РЎРїС–Р»СЊРЅС– РЅР°Р»Р°С€С‚СѓРІР°РЅРЅСЏ РїР»Р°С‚С„РѕСЂРјРё:
 // Serilog, OpenTelemetry, Health Checks, Service Discovery.
 builder.AddServiceDefaults();
 
 builder.Services.AddControllers();
+builder.Services.AddTransient<Reviews.WebApi.Interceptors.ReviewsGrpcInterceptor>();
+builder.Services.AddGrpc(options =>
+    options.Interceptors.Add<Reviews.WebApi.Interceptors.ReviewsGrpcInterceptor>());
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 
-// Реєстрація Application та Infrastructure.
+// Р РµС”СЃС‚СЂР°С†С–СЏ Application С‚Р° Infrastructure.
 builder.Services.AddApplication(builder.Configuration);
 builder.Services.AddInfrastructure(builder.Configuration);
 
@@ -25,7 +28,7 @@ var app = builder.Build();
 
 app.UseExceptionHandler();
 
-// Correlation ID для відстеження запитів.
+// Correlation ID РґР»СЏ РІС–РґСЃС‚РµР¶РµРЅРЅСЏ Р·Р°РїРёС‚С–РІ.
 app.UseMiddleware<CorrelationIdMiddleware>();
 
 if (app.Environment.IsDevelopment())
@@ -37,12 +40,13 @@ if (app.Environment.IsDevelopment())
 app.UseHttpsRedirection();
 app.UseAuthorization();
 
+app.MapGrpcService<Reviews.WebApi.Grpc.ReviewsGrpcService>();
 app.MapControllers();
 
-// Службові endpoints: /health та /alive.
+// РЎР»СѓР¶Р±РѕРІС– endpoints: /health С‚Р° /alive.
 app.MapDefaultEndpoints();
 
-// Заповнення початкових даних.
+// Р—Р°РїРѕРІРЅРµРЅРЅСЏ РїРѕС‡Р°С‚РєРѕРІРёС… РґР°РЅРёС….
 using (var scope = app.Services.CreateScope())
 {
     foreach (var seeder in scope.ServiceProvider.GetServices<IDataSeeder>())
@@ -52,3 +56,5 @@ using (var scope = app.Services.CreateScope())
 }
 
 app.Run();
+
+
