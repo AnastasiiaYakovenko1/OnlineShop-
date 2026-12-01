@@ -1,3 +1,5 @@
+using Platform.Messaging;
+using Reviews.WebApi.Messaging;
 
 using Reviews.Application;
 using Reviews.Infrastructure;
@@ -24,6 +26,8 @@ builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 // Р РµС”СЃС‚СЂР°С†С–СЏ Application С‚Р° Infrastructure.
 builder.Services.AddApplication(builder.Configuration);
 builder.Services.AddInfrastructure(builder.Configuration);
+builder.Services.AddPlatformMessaging();
+builder.Services.AddHostedService<ReviewsProductEventsConsumer>();
 builder.Services.AddHealthChecks()
     .AddCheck<ReviewsMongoHealthCheck>("reviews-mongodb", tags: new[] { "ready" });
 

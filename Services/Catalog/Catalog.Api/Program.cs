@@ -1,3 +1,4 @@
+using Platform.Messaging;
 
 using Catalog.Dal.Data;
 using Catalog.Dal.DependencyInjection;
@@ -22,6 +23,7 @@ builder.Services.AddSwaggerGen();
 builder.Services.AddAuthorization();
 
 builder.Services.AddCatalogDal(builder.Configuration);
+builder.Services.AddPlatformMessaging();
 builder.Services.AddHealthChecks()
     .AddCheck<CatalogDatabaseHealthCheck>("catalog-sql", tags: new[] { "ready" })
     .AddCheck<DistributedCacheHealthCheck>("redis", failureStatus: HealthStatus.Degraded, tags: new[] { "ready" });

@@ -1,3 +1,5 @@
+using Platform.Messaging;
+using Orders.Api.Messaging;
 
 using Orders.Api.Middleware;
 using Orders.Bll.DependencyInjection;
@@ -28,6 +30,8 @@ builder.Services.AddSwaggerGen();
 
 // Р РµС”СЃС‚СЂР°С†С–СЏ DAL С‚Р° BLL
 builder.Services.AddOrdersDal();
+builder.Services.AddPlatformMessaging();
+builder.Services.AddHostedService<OrdersProductEventsConsumer>();
 builder.Services.AddHealthChecks()
     .AddCheck<OrdersDatabaseHealthCheck>("orders-sql", tags: new[] { "ready" })
     .AddCheck<DistributedCacheHealthCheck>("redis", failureStatus: HealthStatus.Degraded, tags: new[] { "ready" });

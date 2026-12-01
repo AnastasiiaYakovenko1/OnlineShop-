@@ -1,4 +1,3 @@
-
 namespace Catalog.Bll.DTOs;
 
 public class ProductDto
@@ -10,6 +9,7 @@ public class ProductDto
     public int Stock { get; set; }
     public string Category { get; set; } = string.Empty;
     public string? ImageUrl { get; set; }
+    public string SKU { get; set; } = string.Empty;
 }
 
 public class CreateProductDto
@@ -20,6 +20,7 @@ public class CreateProductDto
     public int Stock { get; set; }
     public string Category { get; set; } = string.Empty;
     public string? ImageUrl { get; set; }
+    public string SKU { get; set; } = string.Empty;
 }
 
 public class UpdateProductDto
@@ -30,4 +31,5 @@ public class UpdateProductDto
     public int Stock { get; set; }
     public string Category { get; set; } = string.Empty;
     public string? ImageUrl { get; set; }
+    public string SKU { get; set; } = string.Empty;
 }
